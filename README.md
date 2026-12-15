@@ -133,7 +133,7 @@ The same boxes, for an app that renders its own camera view instead of `Scanner`
 import { useScanOverlays } from '@rific/scanner'
 import { CameraView } from 'expo-camera'
 
-const { handleScan, handlePress, resetScans, scanNodes } = useScanOverlays({ onScan, autoScan: false })
+const { handleScan, handlePress, resetScans, scanInView, scanNodes } = useScanOverlays({ onScan, autoScan: false })
 
 <Pressable style={StyleSheet.absoluteFill} onPress={handlePress}>
   <CameraView style={StyleSheet.absoluteFill} onBarcodeScanned={handleScan} />
@@ -144,6 +144,7 @@ const { handleScan, handlePress, resetScans, scanNodes } = useScanOverlays({ onS
 - `handleScan` takes expo-camera's barcode reports, and draws and follows a box for each code.
 - `scanNodes` are the boxes, positioned in the camera view's coordinates, so render them over it in the same frame.
 - `handlePress` reads every code in view that can be read, for a manual capture (`autoScan: false`); with `autoScan` on, it does nothing.
+- `scanInView()` reads every code in view right away, in either mode and past any `scanTimeout` hold, the same as tapping each one's box (a disabled value goes to `onDisabledScan`). For a scan button that should always read what's in front of it.
 - `resetScans()` clears every box and every scanned mark.
 
 ### `buildDisabledScanValueSet`

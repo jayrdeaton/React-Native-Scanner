@@ -15,7 +15,7 @@ npm run lint         # ESLint
 npm run fix          # ESLint --fix
 npm run build        # tsup, outputs CJS + ESM + types to dist/
 npm run build:watch  # tsup --watch
-npm test             # Jest (69 tests)
+npm test             # Jest (89 tests)
 npm run test:watch   # Jest in watch mode
 npm run typecheck    # TypeScript type check (tsc --noEmit)
 npm run verify       # lint + test + typecheck + build, in that order
@@ -40,7 +40,7 @@ src/
   index.ts                       - all public exports
   types.ts                       - hand-written structural mirrors of expo-camera/react-native-paper/react-native-safe-area-context's types (peer-optional injection pattern, see below), plus BarcodeScanResult/ScanResult/PhotoResult/PictureOptions
   Scanner.tsx                    - main component: camera view (or plain fallback view), pinch-to-zoom gesture, permission handling, capture button (photo or scan mode), timeout ring; delegates scan/overlay state to useScanOverlays
-  useScanOverlays.tsx            - hook: per-value scan animation state, auto-scan vs. manual-capture handling, disabled-value suppression, following each report and fading out stale overlays (see Scan overlays); returns handlePress/handleScan/resetScans/scanNodes
+  useScanOverlays.tsx            - hook: per-value scan animation state, auto-scan vs. manual-capture handling, disabled-value suppression, following each report and fading out stale overlays (see Scan overlays); returns handlePress/handleScan/resetScans/scanInView/scanNodes (`scanInView`, 0.7.0, reads every code in view past any hold in either mode, like tapping each box: SlingScan's scan button. 0.7.0 also fixed `resetScans()`, which replaced its timer and animation records, so the unmount cleanup, holding the old ones, left the timers of every code scanned after a reset running once the scanner was gone)
   Scan.tsx                       - one scan overlay: a full-screen box-none layer whose corners, icon and touch area are each moved into place with transforms; cross-fades between a scan icon and a check icon on press; memoized
   Bounds.tsx                     - the four corner brackets, each translated to its corner of the box
   place.ts                       - `place()`: the translate transform that puts a fixed-size square at a fraction along a box's animated origin, width and height
@@ -107,7 +107,7 @@ None of the three optional peers are auto-detected at the module level - Metro d
 
 - Framework: Jest (`@infinitetoken/jest-config/react-native`), jsdom environment
 - Mocks in `src/__mocks__/` for `expo-camera`, `react-native-gesture-handler`, `react-native-svg`, `react-native-worklets`, `react-native`
-- 69 tests across 6 suites (`Scan.test.tsx`, `Scanner.test.tsx`, `ScannerConfig.test.tsx`, `TimerRing.test.tsx`, `buildDisabledScanValueSet.test.ts`, `useScanOverlays.test.tsx`)
+- 89 tests across 7 suites (`Scan.test.tsx`, `Scanner.test.tsx`, `ScannerConfig.test.tsx`, `TimerRing.test.tsx`, `buildDisabledScanValueSet.test.ts`, `smooth.test.ts`, `useScanOverlays.test.tsx`)
 - Coverage floor meets the fleet's 70% default on all four metrics with real margin - measured 98.29/93.14/98.3/98.81% (statements/branches/functions/lines) as of 2026-08-30, including `moduleShapes.typecheck.ts`'s always-0% lines in the denominator; `Scanner.tsx` and `useScanOverlays.tsx` are the weakest-tested files (both still short of 100% branch coverage). No local `collectCoverageFrom`/`coverageThreshold` override - the shared preset's defaults are enough now that coverage has real margin.
 - `moduleShapes.typecheck.ts` is a compile-only structural check (`tsc --noEmit` catches drift between `types.ts`'s local mirrors and the real peer modules) - it has no runtime assertions and doesn't match `testMatch`, so it always shows 0% in the coverage report; a local `collectCoverageFrom` exclude used to hide it from the aggregate when coverage was lower, but it's gone now - the file's permanent 0% no longer drags the aggregate below the 70% floor on any metric. (An in-file `/* istanbul ignore file */` was considered as an alternative - tested directly and confirmed it does **not** work in this fleet's setup: files transformed via `ts-jest`, not `babel-jest`, never pass through the Babel pipeline that honors istanbul directives, so the file still reports 0% either way.)
 

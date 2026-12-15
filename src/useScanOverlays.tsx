@@ -99,6 +99,10 @@ const clearTrackedValue = (trackedValues: RefObject<Set<string>>, trackedTimers:
   delete trackedTimers.current[value]
 }
 
+const emptyRecord = (record: Record<string, unknown>) => {
+  for (const key of Object.keys(record)) delete record[key]
+}
+
 const createAnimationState = (scan: BarcodeScanResult, checked: boolean, now: number): AnimationState => {
   const { height, width, x, y } = frameOf(scan)
   const smooth = { height: smoother(SIZE), width: smoother(SIZE), x: smoother(CENTER), y: smoother(CENTER) }
@@ -134,6 +138,7 @@ export type UseScanOverlaysResult = {
   handleScan: (scan: BarcodeScanResult) => void
   handlePress: () => void
   resetScans: () => void
+  scanInView: () => void
   scanNodes: ReactNode[]
 }
 
@@ -268,13 +273,20 @@ export const useScanOverlays = ({ accentColor = '#6200ee', autoScan = true, disa
     })
   }, [autoScan, canCaptureValue, handleScanPress])
 
+  // Reads every code in view now, in either mode and past any scanTimeout hold, the same as tapping each one's box
+  const scanInView = useCallback(() => {
+    Object.values(viewsRef.current).forEach(handleScanPress)
+  }, [handleScanPress])
+
+  // Empties the records in place: the unmount cleanup holds on to these same objects, so a replacement would leave the
+  // timers of every code scanned after a reset running once the scanner is gone
   const resetScans = useCallback(() => {
     Object.values(timers.current).forEach(clearTimeout)
     Object.values(scannedTimers.current).forEach(clearTimeout)
     Object.values(animations.current).forEach(stopAnimationState)
-    timers.current = {}
-    scannedTimers.current = {}
-    animations.current = {}
+    emptyRecord(timers.current)
+    emptyRecord(scannedTimers.current)
+    emptyRecord(animations.current)
     viewsRef.current = {}
     scanned.current.clear()
     setViews({})
@@ -290,5 +302,5 @@ export const useScanOverlays = ({ accentColor = '#6200ee', autoScan = true, disa
     [accentColor, handleScanPress, paper, scanIcon, scanIconForType, scannedIcon, views]
   )
 
-  return { handlePress, handleScan, resetScans, scanNodes }
+  return { handlePress, handleScan, resetScans, scanInView, scanNodes }
 }

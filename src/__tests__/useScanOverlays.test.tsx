@@ -99,6 +99,70 @@ describe('useScanOverlays', () => {
     expect(onScan).toHaveBeenCalledTimes(1)
   })
 
+  it('scanInView reads every code in view again while autoScan holds them', () => {
+    const onScan = jest.fn()
+    const { result } = renderHook(() => useScanOverlays({ onScan }))
+
+    act(() => {
+      result.current.handleScan(scan('abc'))
+      result.current.handleScan(scan('def'))
+    })
+    expect(onScan).toHaveBeenCalledTimes(2)
+
+    // Both are held (scanTimeout 0 never lets them go), so the camera alone reads neither again
+    act(() => {
+      result.current.handleScan(scan('abc'))
+    })
+    expect(onScan).toHaveBeenCalledTimes(2)
+
+    act(() => {
+      result.current.scanInView()
+    })
+    expect(onScan).toHaveBeenCalledTimes(4)
+    expect(onScan).toHaveBeenNthCalledWith(3, { data: 'abc', type: 'QR' })
+    expect(onScan).toHaveBeenNthCalledWith(4, { data: 'def', type: 'QR' })
+  })
+
+  it('scanInView reads past the hold in manual mode too, where handlePress skips a code it just read', () => {
+    const onScan = jest.fn()
+    const { result } = renderHook(() => useScanOverlays({ onScan, autoScan: false }))
+
+    act(() => {
+      result.current.handleScan(scan('abc'))
+      result.current.handlePress()
+      result.current.handlePress()
+    })
+    expect(onScan).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      result.current.scanInView()
+    })
+    expect(onScan).toHaveBeenCalledTimes(2)
+  })
+
+  it('scanInView sends a disabled value to onDisabledScan, never onScan', () => {
+    const onScan = jest.fn()
+    const onDisabledScan = jest.fn()
+    const { result } = renderHook(() => useScanOverlays({ onScan, onDisabledScan, disabledScanValues: ['blocked'] }))
+
+    act(() => {
+      result.current.handleScan(scan('blocked'))
+      result.current.scanInView()
+    })
+    expect(onDisabledScan).toHaveBeenCalledWith('blocked')
+    expect(onScan).not.toHaveBeenCalled()
+  })
+
+  it('scanInView does nothing with no code in view', () => {
+    const onScan = jest.fn()
+    const { result } = renderHook(() => useScanOverlays({ onScan }))
+
+    act(() => {
+      result.current.scanInView()
+    })
+    expect(onScan).not.toHaveBeenCalled()
+  })
+
   it('scanning a disabled value creates its overlay but never calls onScan or onDisabledScan on its own', () => {
     const onScan = jest.fn()
     const onDisabledScan = jest.fn()
@@ -399,6 +463,24 @@ describe('useScanOverlays', () => {
     })
     expect(onScan).toHaveBeenCalledTimes(2)
     expect(result.current.scanNodes).toHaveLength(1)
+  })
+
+  it('clears the timers of codes scanned after resetScans when it unmounts', () => {
+    jest.useFakeTimers()
+    try {
+      const { result, unmount } = renderHook(() => useScanOverlays({ onScan: jest.fn(), scanTimeout: 30 }))
+      act(() => {
+        result.current.handleScan(scan('abc'))
+        result.current.resetScans()
+        result.current.handleScan(scan('abc'))
+      })
+      // The box's fade and the code's hold
+      expect(jest.getTimerCount()).toBe(2)
+      unmount()
+      expect(jest.getTimerCount()).toBe(0)
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   describe('reacting to disabledScanValueSet changing after capture', () => {
