@@ -2,7 +2,7 @@
 
 Full-screen barcode scanner with animated overlays, pinch zoom, timeout ring, and scan tracking for React Native. Uses `expo-camera` for barcode scanning when injected.
 
-**[Overview](https://rific.jaydeaton.com/packages/scanner)**: an info page in the Expo Starter showcase, since this is an optional package with no runnable demo there.
+**[Overview](https://rific.jaydeaton.com/packages/scanner)**: an info page in the Rific Starter showcase, since this is an optional package with no runnable demo there.
 
 ## Installation
 
