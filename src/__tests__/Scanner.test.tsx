@@ -1,5 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react'
 import * as ExpoCamera from 'expo-camera'
+import { Animated } from 'react-native'
 import { Gesture } from 'react-native-gesture-handler'
 
 import { Scanner } from '../Scanner'
@@ -150,6 +151,54 @@ describe('Scanner timeout prop transitions', () => {
     const { rerender } = render(<Scanner onScan={onScan} timeout={0} />)
     expect(() => rerender(<Scanner onScan={onScan} timeout={10} />)).not.toThrow()
     expect(() => rerender(<Scanner onScan={onScan} timeout={0} />)).not.toThrow()
+  })
+})
+
+// The ring is @rific/timer's Timer: a timing animation that ends finished when it runs out, and unfinished when it's stopped early.
+describe('Scanner timeout ring', () => {
+  type End = (result: { finished: boolean }) => void
+  let rings: { duration?: number; end: End }[]
+
+  beforeEach(() => {
+    rings = []
+    jest.spyOn(Animated, 'timing').mockImplementation((_value, config) => ({ start: (end?: End) => void rings.push({ duration: config.duration, end: end! }), stop: jest.fn(), reset: jest.fn() }) as unknown as Animated.CompositeAnimation)
+  })
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it('times out and closes once, when the ring runs out', () => {
+    const onClose = jest.fn()
+    const onTimeout = jest.fn()
+    render(<Scanner onClose={onClose} onScan={onScan} onTimeout={onTimeout} timeout={30} />)
+    expect(rings.map(({ duration }) => duration)).toEqual([30_000])
+    expect(onTimeout).not.toHaveBeenCalled()
+
+    act(() => rings[0].end({ finished: true }))
+    expect(onTimeout).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it("doesn't time out when the ring is stopped early", () => {
+    const onClose = jest.fn()
+    const onTimeout = jest.fn()
+    const { container, unmount } = render(<Scanner onClose={onClose} onScan={onScan} onTimeout={onTimeout} renderClose={() => null} timeout={30} />)
+
+    // A finger down on the camera holds the ring, and lifting it starts a new one.
+    fireEvent.mouseDown(container.querySelector('div')!)
+    act(() => rings[0].end({ finished: false }))
+    fireEvent.mouseUp(container.querySelector('div')!)
+    expect(rings).toHaveLength(2)
+
+    act(() => rings[1].end({ finished: false }))
+    unmount()
+    expect(onTimeout).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('draws no ring without a timeout', () => {
+    render(<Scanner onScan={onScan} />)
+    expect(rings).toHaveLength(0)
   })
 })
 

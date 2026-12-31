@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { callWorkletCallback, useWorkletCallback } from '@rific/core'
+import { Timer } from '@rific/timer'
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { scheduleOnRN } from 'react-native-worklets'
 
 import { getScannerConfig } from './ScannerConfig'
-import { TimerRing } from './TimerRing'
 import type { CameraModule, IconSource, PhotoResult, PictureOptions, SafeAreaModule, ScannerPaperModule, ScanResult } from './types'
 import { useScanOverlays } from './useScanOverlays'
 
@@ -217,7 +217,7 @@ export const Scanner = ({ accentColor = '#6200ee', autoScan = true, backgroundCo
             <View style={styles.bottomCenter} pointerEvents='box-none'>
               {timeout > 0 ? (
                 <View style={styles.timerWrapper}>
-                  <TimerRing color={accentColor} duration={timeout} onStop={handleTimerEnd} radius={38} started={timerStarted} width={6} />
+                  <Timer color={accentColor} duration={timeout} onStop={handleTimerEnd} radius={38} started={timerStarted} style={styles.timer} />
                   {captureButton}
                 </View>
               ) : (
@@ -247,5 +247,6 @@ const styles = StyleSheet.create({
   overlay: { bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 },
   permission: { alignItems: 'center', flex: 1, justifyContent: 'center' },
   permissionText: { color: 'white', fontSize: 18 },
+  timer: { position: 'absolute' },
   timerWrapper: { alignItems: 'center', justifyContent: 'center' }
 })

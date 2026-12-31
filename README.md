@@ -7,7 +7,7 @@ Full-screen barcode scanner with animated overlays, pinch zoom, timeout ring, an
 ## Installation
 
 ```sh
-npm install @rific/scanner @rific/core react-native-gesture-handler react-native-worklets react-native-svg expo-camera
+npm install @rific/scanner @rific/core @rific/timer react-native-gesture-handler react-native-worklets react-native-svg expo-camera
 ```
 
 Optional (for richer UI):
@@ -194,11 +194,12 @@ type PictureOptions = {
 
 Required:
 - `@rific/core >= 0.5.0`
+- `@rific/timer >= 0.3.0`: draws the timeout ring
 - `react >= 19.0.0`
 - `react-native >= 0.76.0`
 - `react-native-gesture-handler >= 2.0.0 < 4.0.0`: 2.x or 3.x, so Expo SDK 58 apps (gesture-handler 3.3) are covered
 - `react-native-worklets >= 0.5.0`
-- `react-native-svg >= 13.0.0`
+- `react-native-svg >= 15.0.0`
 
 Optional, none are auto-detected: configure them via `configureScanner()`/`ScannerProvider` (see [Installation](#installation)):
 - `expo-camera >= 55.0.0`: barcode scanning; without it the camera renders as a blank view

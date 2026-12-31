@@ -39,14 +39,13 @@ npm run release:patch   # npm version patch && git push --follow-tags (or releas
 src/
   index.ts                       - all public exports
   types.ts                       - hand-written structural mirrors of expo-camera/react-native-paper/react-native-safe-area-context's types (peer-optional injection pattern, see below), plus BarcodeScanResult/ScanResult/PhotoResult/PictureOptions
-  Scanner.tsx                    - main component: camera view (or plain fallback view), pinch-to-zoom gesture, permission handling, capture button (photo or scan mode), timeout ring; delegates scan/overlay state to useScanOverlays
+  Scanner.tsx                    - main component: camera view (or plain fallback view), pinch-to-zoom gesture, permission handling, capture button (photo or scan mode), timeout ring (`@rific/timer`); delegates scan/overlay state to useScanOverlays
   useScanOverlays.tsx            - hook: per-value scan animation state, auto-scan vs. manual-capture handling, disabled-value suppression, following each report and fading out stale overlays (see Scan overlays); returns handlePress/handleScan/resetScans/scanInView/scanNodes (`scanInView`, 0.7.0, reads every code in view past any hold in either mode, like tapping each box: SlingScan's scan button. 0.7.0 also fixed `resetScans()`, which replaced its timer and animation records, so the unmount cleanup, holding the old ones, left the timers of every code scanned after a reset running once the scanner was gone)
   Scan.tsx                       - one scan overlay: a full-screen box-none layer whose corners, icon and touch area are each moved into place with transforms; cross-fades between a scan icon and a check icon on press; memoized
   Bounds.tsx                     - the four corner brackets, each translated to its corner of the box
   place.ts                       - `place()`: the translate transform that puts a fixed-size square at a fraction along a box's animated origin, width and height
   smooth.ts                      - `smoother()`: a One Euro filter for one value, which useScanOverlays runs each report's bounds through
   scanIcon.ts                    - `defaultScanIcon()`: a code's box icon by type when the app gives none (`qrcode` for QR and Aztec, `data-matrix`, else `barcode`); `scanIconForType` overrides it per type
-  TimerRing.tsx                  - animated circular SVG countdown ring; calls onStop when the timer completes
   buildDisabledScanValueSet.ts   - utility: builds a Set<string> of "treat as already scanned" values from an arbitrary item list + accessor, with an optional size limit
   ScannerConfig.tsx              - module-level mutable config (camera/paper/safeArea injections) via configureScanner()/getScannerConfig(), plus a ScannerProvider wrapper that calls configureScanner() synchronously during render
   __mocks__/
@@ -59,7 +58,6 @@ src/
     Scan.test.tsx
     Scanner.test.tsx
     ScannerConfig.test.tsx
-    TimerRing.test.tsx
     buildDisabledScanValueSet.test.ts
     useScanOverlays.test.tsx
     moduleShapes.typecheck.ts  - compile-time-only check that the real peer modules structurally satisfy types.ts's local mirrors; not a runtime test, always shows 0% in coverage (no exclude needed anymore - see Testing)
@@ -95,7 +93,8 @@ From `src/index.ts`:
 - `react` >=19.0.0, `react-native` >=0.76.0 - required
 - `@rific/core` >=0.5.0 - required. `createModuleConfig()` backs `configureScanner()`/`getScannerConfig()`, and `useWorkletCallback`/`callWorkletCallback` carry the pinch zoom back to JS (a direct `scheduleOnRN(setZoom)` kept every Scanner ever mounted in memory)
 - `react-native-gesture-handler` >=2.0.0 <4.0.0 - required. Pinch-to-zoom (`Gesture.Pinch()`, the builder API that 3.x deprecates; see TODO.md). The cap was raised from <3.0.0 on 2026-10-18 so Expo SDK 58 apps (gesture-handler 3.3) can use it
-- `react-native-svg` >=13.0.0 - required. `TimerRing`'s circular countdown
+- `@rific/timer` >=0.3.0 - required. Its `Timer` is the timeout ring around the capture button. Until 2026-12-30 this package had an older copy of it (`TimerRing.tsx`)
+- `react-native-svg` >=15.0.0 - required, by `@rific/timer`, whose floor this is. Nothing here imports it
 - `react-native-worklets` >=0.5.0 - required. Schedules the pinch gesture's zoom updates back onto the JS thread (`scheduleOnRN`)
 - `expo-camera` >=55.0.0 - optional (`peerDependenciesMeta`). Injected via `camera` prop/config for the live camera feed and permission handling; omit to render a plain colored view with no camera
 - `react-native-paper` >=5.0.0 - optional. Injected via `paper` prop/config to render scan-overlay icons as real Paper `IconButton`s instead of a plain fallback dot
@@ -106,8 +105,8 @@ None of the three optional peers are auto-detected at the module level - Metro d
 ## Testing
 
 - Framework: Jest (`@infinitetoken/jest-config/react-native`), jsdom environment
-- Mocks in `src/__mocks__/` for `expo-camera`, `react-native-gesture-handler`, `react-native-svg`, `react-native-worklets`, `react-native`
-- 89 tests across 7 suites (`Scan.test.tsx`, `Scanner.test.tsx`, `ScannerConfig.test.tsx`, `TimerRing.test.tsx`, `buildDisabledScanValueSet.test.ts`, `smooth.test.ts`, `useScanOverlays.test.tsx`)
+- Mocks in `src/__mocks__/` for `expo-camera`, `react-native-gesture-handler`, `react-native-svg` (for `@rific/timer`'s real `Timer`), `react-native-worklets`, `react-native`
+- 85 tests across 6 suites (`Scan.test.tsx`, `Scanner.test.tsx`, `ScannerConfig.test.tsx`, `buildDisabledScanValueSet.test.ts`, `smooth.test.ts`, `useScanOverlays.test.tsx`)
 - Coverage floor meets the fleet's 70% default on all four metrics with real margin - measured 98.29/93.14/98.3/98.81% (statements/branches/functions/lines) as of 2026-08-30, including `moduleShapes.typecheck.ts`'s always-0% lines in the denominator; `Scanner.tsx` and `useScanOverlays.tsx` are the weakest-tested files (both still short of 100% branch coverage). No local `collectCoverageFrom`/`coverageThreshold` override - the shared preset's defaults are enough now that coverage has real margin.
 - `moduleShapes.typecheck.ts` is a compile-only structural check (`tsc --noEmit` catches drift between `types.ts`'s local mirrors and the real peer modules) - it has no runtime assertions and doesn't match `testMatch`, so it always shows 0% in the coverage report; a local `collectCoverageFrom` exclude used to hide it from the aggregate when coverage was lower, but it's gone now - the file's permanent 0% no longer drags the aggregate below the 70% floor on any metric. (An in-file `/* istanbul ignore file */` was considered as an alternative - tested directly and confirmed it does **not** work in this fleet's setup: files transformed via `ts-jest`, not `babel-jest`, never pass through the Babel pipeline that honors istanbul directives, so the file still reports 0% either way.)
 
